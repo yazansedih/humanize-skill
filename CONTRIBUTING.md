@@ -48,15 +48,15 @@ If the "after" uses details the writer supplied separately, say so.
 - Every script needs a module docstring, `--help`, `--json`, file-or-stdin
   input, and must handle English and Arabic.
 - Explain any threshold in a comment. No unexplained magic numbers.
-- Test on English and Arabic samples, plus empty input and a missing file:
+- Add or update tests in `tests/test_scripts.py`, with sample texts in
+  `tests/samples/`. Cover English and Arabic. Then run the suite:
 
 ```bash
-cd skills/humanize/scripts
-python3 ai_pattern_scanner.py sample_en.txt
-python3 ai_pattern_scanner.py sample_ar.txt --json
-printf '' | python3 sentence_variety_analyzer.py
-python3 voice_profile_extractor.py missing.txt   # should fail with a clear message
+python3 -m unittest discover -s tests -v
 ```
+
+CI runs the same tests on Python 3.8 and 3.13 and validates the plugin
+manifests on every push and pull request.
 
 If you add a new script, tell Claude in `SKILL.md` exactly when to run it and
 with what command.
@@ -77,6 +77,11 @@ with what command.
    and in the README.
 
 A native speaker should review any new language guide.
+
+## Releases
+
+The version lives only in `.claude-plugin/plugin.json`. To release, bump it
+there, commit, then tag it (`git tag v1.1.0`) and push the tag.
 
 ## Pull requests
 

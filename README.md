@@ -1,5 +1,8 @@
 # humanize-skill
 
+[![CI](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A Claude Skill that helps you write clearly and naturally in your own voice.
 
 It works on essays, research papers, reports, emails and posts, in English
@@ -55,6 +58,11 @@ humanize-skill/
 │           ├── ai_pattern_scanner.py          Flags AI-style words, phrases and habits by line
 │           ├── sentence_variety_analyzer.py   Measures sentence length variety and rhythm
 │           └── voice_profile_extractor.py     Builds a profile of your writing style from a sample
+├── tests/
+│   ├── test_scripts.py                Tests for the three scripts (standard library unittest)
+│   └── samples/                       English and Arabic sample texts the tests run on
+├── .github/workflows/ci.yml           Runs the tests and validates the plugin on every push
+├── .gitignore                         Python caches, zips, OS and editor files
 ├── README.md                          This file
 ├── LICENSE                            MIT license
 └── CONTRIBUTING.md                    How to add patterns, examples, scripts or languages
@@ -170,6 +178,14 @@ Sample output from the scanner:
 
 A flag is a prompt to look again, not an error. If a flagged word is the
 right word, keep it.
+
+### Running the tests
+
+From the repo root (no installs needed):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ## Disclaimer
 
