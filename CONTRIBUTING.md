@@ -1,0 +1,85 @@
+# Contributing
+
+Thanks for helping. This project is small on purpose, so the bar is simple:
+changes should make the skill edit better, and docs should read like a
+person wrote them. Run the scanner on your own Markdown before opening a PR.
+
+## Ground rules
+
+- **Standard library only** for scripts. No `pip install`. The skill has to
+  run anywhere Python 3.8+ runs, including Claude's sandbox.
+- **Don't promise detector results.** No feature, doc or example should claim
+  to get text past an AI detector.
+- **Never teach invention.** Examples and instructions must not add facts,
+  numbers or citations that weren't in the original.
+- **Keep `SKILL.md` short.** It stays under about 300 lines. Detail goes in
+  `references/`, linked directly from `SKILL.md` (one level deep).
+
+## Adding a pattern
+
+1. Add it to `skills/humanize/references/ai_writing_patterns.md` (or
+   `arabic_writing_guide.md` for Arabic) with a short "instead, do this" fix
+   and, ideally, a before/after line.
+2. If the scanner can detect it reliably, add it to the matching list in
+   `skills/humanize/scripts/ai_pattern_scanner.py`:
+   - `EN_WORDS`, `EN_PHRASES`, `EN_HEDGES` or `EN_TRANSITIONS` for English
+   - `AR_PHRASES`, `AR_STYLE` or `AR_TRANSITIONS` for Arabic
+
+   Each entry is `(regex, suggestion)`. Arabic regexes are matched after
+   diacritics are removed and أ/إ/آ are folded to ا, so write them plainly.
+3. Check for false positives. A pattern that fires on ordinary writing does
+   more harm than good. Test it on a paragraph of real human text as well as
+   a generic one.
+
+## Adding an example
+
+Add it to `skills/humanize/references/before_after_examples.md`. Each example needs:
+
+- a realistic "before" (not a cartoon of bad writing)
+- an "after" that keeps every fact, number and citation
+- a one-line **What changed** explaining the edit and why
+
+If the "after" uses details the writer supplied separately, say so.
+
+## Changing or adding a script
+
+- Keep each script self-contained so it can be copied on its own. (The small
+  text helpers are duplicated across scripts for this reason.)
+- Every script needs a module docstring, `--help`, `--json`, file-or-stdin
+  input, and must handle English and Arabic.
+- Explain any threshold in a comment. No unexplained magic numbers.
+- Test on English and Arabic samples, plus empty input and a missing file:
+
+```bash
+cd skills/humanize/scripts
+python3 ai_pattern_scanner.py sample_en.txt
+python3 ai_pattern_scanner.py sample_ar.txt --json
+printf '' | python3 sentence_variety_analyzer.py
+python3 voice_profile_extractor.py missing.txt   # should fail with a clear message
+```
+
+If you add a new script, tell Claude in `SKILL.md` exactly when to run it and
+with what command.
+
+## Adding a language
+
+1. Write `skills/humanize/references/<language>_writing_guide.md` covering the
+   language's own generic patterns: stock connectors, translated-sounding
+   phrasing, sentence length norms, punctuation, and register.
+2. Add word and phrase lists to `ai_pattern_scanner.py`, and extend
+   `detect_language()` in each script if the language uses a new script
+   (alphabet).
+3. Check sentence splitting in `sentence_variety_analyzer.py` and
+   `voice_profile_extractor.py`: add the language's sentence-ending
+   punctuation to `TERMINATOR_RE`.
+4. Add at least one before/after example.
+5. Mention the language in `SKILL.md` (description and the reference table)
+   and in the README.
+
+A native speaker should review any new language guide.
+
+## Pull requests
+
+- One topic per PR.
+- Describe what you changed and how you tested it.
+- Include sample output for script changes.

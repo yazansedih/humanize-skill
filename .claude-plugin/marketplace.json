@@ -1,0 +1,19 @@
+{
+  "name": "humanize-skill",
+  "owner": {
+    "name": "Yazan Sedeh",
+    "url": "https://github.com/yazansedih"
+  },
+  "metadata": {
+    "description": "A Claude Skill that helps you write clearly and naturally in your own voice."
+  },
+  "plugins": [
+    {
+      "name": "humanize",
+      "source": "./",
+      "description": "Write and edit clearly and naturally in your own voice, in English and Arabic.",
+      "version": "1.0.0",
+      "category": "productivity"
+    }
+  ]
+}
