@@ -8,6 +8,9 @@ Reports:
   * repeated sentence openers (same first word or first two words)
   * runs of consecutive sentences that are all about the same length
   * very long sentences worth splitting
+  * paragraphs that open the same way, or with a transition, several in a row
+  * runs of "X is Y. It does Z. This means W." (sentences opening with it/this)
+  * paragraphs that nearly all end on a neat summary sentence
 
 Flat rhythm, where every sentence lands at 15 to 20 words, is one of the
 clearest signs of generic text. This script points to the exact lines.
@@ -176,6 +179,21 @@ TARGET_CV = 0.6
 LONG_SENTENCE = {"en": 35, "ar": 45}
 
 
+# Sentence openers that point back to the previous sentence. Three in a row
+# gives the "X is Y. It does Z. This means W." shape.
+BACK_REFERENCE_OPENERS = {"it", "this", "these", "that", "those", "they", "such", "هذا", "هذه", "ذلك", "تلك"}
+TRANSITION_OPENERS = {"however", "moreover", "furthermore", "additionally", "also", "thus", "therefore",
+                      "hence", "consequently", "overall", "notably", "importantly", "similarly", "finally",
+                      "علاوه", "بالاضافه", "اضافه", "كما", "لذلك", "بالتالي", "ختاما"}
+# A last sentence opening with one of these usually restates the paragraph.
+SUMMARY_OPENERS = {"this", "overall", "thus", "therefore", "hence", "ultimately", "together", "in", "so",
+                   "هذا", "بالتالي", "لذلك", "هكذا", "اذن", "باختصار", "خلاصه"}
+
+
+def fold_opener(word):
+    return word.translate(str.maketrans("أإآة", "ااا" + "ه"))
+
+
 def opener(sentence, n=1):
     tokens = [AR_PREFIX_RE.sub("", w.lower()) for w in words_in(sentence)[:n]]
     return " ".join(tokens)
@@ -260,6 +278,49 @@ def analyze(text, language, min_run=4, long_limit=None):
         lines = f"line {line_a}" if line_a == line_b else f"lines {line_a}-{line_b}"
         return f"Sentences {first}-{last} ({lines})"
 
+    # Paragraph-level patterns.
+    para_first, para_last, para_size = {}, {}, Counter()
+    for s, first in zip(sentences, first_words):
+        para_first.setdefault(s["paragraph"], (fold_opener(first), s["line"]))
+        para_last[s["paragraph"]] = fold_opener(first)
+        para_size[s["paragraph"]] += 1
+    order = sorted(para_first)
+    same_opener_runs, transition_runs = [], []
+    run = [order[0]] if order else []
+    for prev, cur in zip(order, order[1:]):
+        if para_first[cur][0] and para_first[cur][0] == para_first[prev][0]:
+            run.append(cur)
+        else:
+            if len(run) >= 3:
+                same_opener_runs.append(run)
+            run = [cur]
+    if len(run) >= 3:
+        same_opener_runs.append(run)
+    run = []
+    for p in order:
+        if para_first[p][0] in TRANSITION_OPENERS:
+            run.append(p)
+        else:
+            if len(run) >= 3:
+                transition_runs.append(run)
+            run = []
+    if len(run) >= 3:
+        transition_runs.append(run)
+
+    back_runs, run = [], []
+    for i, first in enumerate(first_words):
+        if fold_opener(first) in BACK_REFERENCE_OPENERS:
+            run.append(i)
+        else:
+            if len(run) >= 3:
+                back_runs.append(run)
+            run = []
+    if len(run) >= 3:
+        back_runs.append(run)
+
+    multi = [p for p in order if para_size[p] >= 3]
+    summary_endings = [p for p in multi if para_last[p] in SUMMARY_OPENERS]
+
     flags = []
     if len(sentences) >= 5 and cv < 0.35:
         flags.append(f"Sentence lengths barely vary (stdev {stdev:.1f} words on an average of {mean:.1f}). "
@@ -276,6 +337,17 @@ def analyze(text, language, min_run=4, long_limit=None):
             flags.append(f"\"{item['opener']}\" opens {item['count']} of {len(sentences)} sentences.")
     for item in long_sentences:
         flags.append(f"Line {item['line']}: {item['words']}-word sentence. Consider splitting it.")
+    for run in same_opener_runs:
+        flags.append(f"{len(run)} paragraphs in a row (from line {para_first[run[0]][1]}) start with "
+                     f"\"{para_first[run[0]][0]}\". Open some of them differently.")
+    for run in transition_runs:
+        flags.append(f"{len(run)} paragraphs in a row (from line {para_first[run[0]][1]}) open with a transition.")
+    for run in back_runs:
+        flags.append(f"{where(run[0] + 1, run[-1] + 1, sentences[run[0]]['line'], sentences[run[-1]]['line'])}: "
+                     f"{len(run)} sentences in a row open with it/this/these. Vary the shape.")
+    if len(summary_endings) >= 3 and len(summary_endings) >= 0.5 * len(multi):
+        flags.append(f"{len(summary_endings)} of {len(multi)} longer paragraphs end on a summary sentence "
+                     "(This / Overall / Thus...). Let some end on the point itself.")
     if para_cv is not None and len(para_words) >= 3 and para_cv < 0.15:
         flags.append("Every paragraph is about the same length. Vary them; a one-line paragraph can land a point.")
 
@@ -300,6 +372,9 @@ def analyze(text, language, min_run=4, long_limit=None):
         "repeated_two_word_openers": repeated_pairs,
         "uniform_runs": runs,
         "long_sentences": long_sentences,
+        "paragraph_opener_runs": [[para_first[p][0] for p in r] for r in same_opener_runs],
+        "back_reference_runs": [[i + 1 for i in r] for r in back_runs],
+        "summary_endings": len(summary_endings),
         "flags": flags,
         "sentences": [{"line": s["line"], "words": s["words"]} for s in sentences],
     })

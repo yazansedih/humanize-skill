@@ -22,6 +22,10 @@ pick a fix. Arabic patterns are in `arabic_writing_guide.md`.
 10. [Same rhythm everywhere](#10-same-rhythm-everywhere)
 11. [Vague claims instead of specifics](#11-vague-claims-instead-of-specifics)
 12. [Email and chat tics](#12-email-and-chat-tics)
+13. [Replacement clichés: what edits introduce](#13-replacement-clichés-what-edits-introduce)
+14. [Intensifiers and stacked adjectives](#14-intensifiers-and-stacked-adjectives)
+15. [The same phrase twice in one document](#15-the-same-phrase-twice-in-one-document)
+16. [Placeholders left in the text](#16-placeholders-left-in-the-text)
 
 ---
 
@@ -65,6 +69,8 @@ pick a fix. Arabic patterns are in `arabic_writing_guide.md`.
 | streamline | simplify, speed up |
 | endeavor | effort, project |
 | synergy | working together |
+| demonstrate | show (unless it's a technical demonstration) |
+| commence, sufficient, approximately | start, enough, about |
 
 **Example**
 
@@ -191,8 +197,8 @@ overclaim.
 
 ## 9. Transition stacking
 
-"Moreover... Furthermore... Additionally... In addition..." at the start of
-consecutive sentences or paragraphs. Also "However" opening every other
+"Moreover... Furthermore... Additionally... In addition... Notably...
+Importantly..." at the start of consecutive sentences or paragraphs. Also "However" opening every other
 sentence.
 
 Instead: most sentences connect through their content. Try deleting the
@@ -240,3 +246,75 @@ didn't provide one, don't invent it. Mark `[source needed]` or ask.
 Instead: open with why you're writing; close with a specific next step or
 nothing. "Could you send the draft by Friday?" beats "Feel free to reach out
 with any questions."
+
+## 13. Replacement clichés: what edits introduce
+
+When an edit removes "plays a crucial role" or "Furthermore", it often
+reaches for a phrase that sounds fresher but is just as stock. A real test
+of this skill produced all of these. The scanner flags them.
+
+| Phrase | Instead |
+|--------|---------|
+| What sets X apart (is) | "X differs from Y in..." or state the difference |
+| The catch is | "However, ..." or state the limitation: "The method needs labeled data." |
+| tackles this (problem) | addresses, solves, handles; or name the method |
+| a good fit / a natural fit | say why it suits the task |
+| This is where X comes in / Enter X | introduce X directly |
+| Here's the thing / The key insight is | state the idea |
+| In a nutshell / Simply put / The bottom line | cut; the next sentence can stand alone |
+| boils down to | comes down to, is mainly; or state it |
+| at the heart of | central to; or cut |
+| sheds light on | explains, shows |
+| paves the way for | makes X possible, leads to |
+| strikes a balance | balances; or say what is traded off |
+| take a closer look | look at, examine |
+| a significant step forward | say what it achieved |
+
+> Original: Attention plays a crucial role in modern translation systems.
+>
+> Bad edit: What sets modern translation systems apart is attention.
+>
+> Good edit: Modern translation systems rely on attention to align each
+> output word with the relevant input words.
+
+(The good edit only works if the original text already says what attention
+does somewhere. Otherwise keep it close: "Attention is central to modern
+translation systems.")
+
+Two checks after every edit: is any phrase you added on this list, and did
+you use the same new phrase twice?
+
+## 14. Intensifiers and stacked adjectives
+
+"Very", "highly", "extremely", "incredibly", "truly", "remarkably", and runs
+of adjectives ("a novel, robust, scalable and efficient framework").
+
+Instead: cut the intensifier, or replace it with the measure. "Extremely
+fast" → "processes 2,000 images a second" if the writer gave the number;
+otherwise just "fast". Keep only the adjectives the text supports.
+
+Technical uses stay: "highly significant (p < 0.001)" is a standard phrase in
+statistics.
+
+## 15. The same phrase twice in one document
+
+Each sentence can look fine alone while the document repeats itself: the
+same opener in two sections, the same three-word bridge ("it is clear that")
+in four paragraphs, the same concluding line in every section.
+
+Instead: after editing, read the document as a whole, or run the scanner on
+it. The `repeated-phrase` category lists phrases of three or more words used
+more than once, and stock phrases used twice get "(used N times in the
+document)". Vary or cut the repeats. Repeated technical terms ("the
+attention mechanism", "training set") are fine and are not flagged.
+
+## 16. Placeholders left in the text
+
+"[Add one sentence on why]", "[source needed]", "TODO", "{{name}}",
+"[example here]". An editor's note inside the finished text is worse than
+any cliché, because the user might submit it without noticing.
+
+Instead: never put notes in the text. Write suggestions in the Notes section
+after it. The scanner flags these as `placeholder`, and
+`compare_versions.py` lists any in the edited version.
+

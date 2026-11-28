@@ -22,7 +22,8 @@ person wrote them. Run the scanner on your own Markdown before opening a PR.
    and, ideally, a before/after line.
 2. If the scanner can detect it reliably, add it to the matching list in
    `skills/humanize/scripts/ai_pattern_scanner.py`:
-   - `EN_WORDS`, `EN_PHRASES`, `EN_HEDGES` or `EN_TRANSITIONS` for English
+   - `EN_WORDS`, `EN_PHRASES`, `EN_REPLACEMENT_CLICHES`, `EN_HEDGES` or
+     `EN_TRANSITIONS` for English
    - `AR_PHRASES`, `AR_STYLE` or `AR_TRANSITIONS` for Arabic
 
    Each entry is `(regex, suggestion)`. Arabic regexes are matched after
@@ -35,9 +36,15 @@ person wrote them. Run the scanner on your own Markdown before opening a PR.
 
 Add it to `skills/humanize/references/before_after_examples.md`. Each example needs:
 
+- the mode (feedback, light or rewrite) and register (academic,
+  professional or casual)
 - a realistic "before" (not a cartoon of bad writing)
-- an "after" that keeps every fact, number and citation
+- an "after" that keeps every fact, number and citation, with no
+  placeholders, no new claims and no contractions in academic text
+- a **Notes** section, listing anything removed
 - a one-line **What changed** explaining the edit and why
+
+Run `compare_versions.py` on your before and after to check them.
 
 If the "after" uses details the writer supplied separately, say so.
 
@@ -48,15 +55,21 @@ If the "after" uses details the writer supplied separately, say so.
 - Every script needs a module docstring, `--help`, `--json`, file-or-stdin
   input, and must handle English and Arabic.
 - Explain any threshold in a comment. No unexplained magic numbers.
-- Add or update tests in `tests/test_scripts.py`, with sample texts in
-  `tests/samples/`. Cover English and Arabic. Then run the suite:
+- Add or update tests in `tests/test_scripts.py`. Short sample texts live in
+  `tests/samples/`; original/edited pairs for `compare_versions.py` live in
+  `tests/fixtures/`. Write new texts yourself and cover English and Arabic.
+  Then run the suite:
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-CI runs the same tests on Python 3.8 and 3.13 and validates the plugin
-manifests on every push and pull request.
+The `check.yml` workflow runs the same tests on Python 3.8 and 3.13 and
+validates the plugin manifests on every push and pull request.
+
+If you add a rule that `compare_versions.py` can check (a new kind of content
+that must survive an edit), add it there too, with a fixture pair that shows
+the failure.
 
 If you add a new script, tell Claude in `SKILL.md` exactly when to run it and
 with what command.
@@ -81,7 +94,8 @@ A native speaker should review any new language guide.
 ## Releases
 
 The version lives only in `.claude-plugin/plugin.json`. To release, bump it
-there, commit, then tag it (`git tag v1.1.0`) and push the tag.
+there, add an entry to `CHANGELOG.md`, commit, then tag it
+(`git tag v1.1.0`) and push the tag.
 
 ## Pull requests
 

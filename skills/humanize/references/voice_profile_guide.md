@@ -138,6 +138,10 @@ sentence rhythm and stance, and raise the formality only as far as the task
 needs (drop slang and contractions, keep the rest). Tell the user you did
 this.
 
+Contractions in particular: in academic or formal text, never introduce
+them, even if the sample uses them freely. Keep any the draft already has,
+and mention in the Notes that formal writing usually spells them out.
+
 When their habit is a real problem (every sentence 40 words long, say), fix
 the problem but stay close: split into 20-word sentences, not 8-word ones.
 

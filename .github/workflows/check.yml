@@ -1,13 +1,12 @@
-name: CI
+name: Check
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
-  scripts:
-    name: Scripts (Python ${{ matrix.python }})
+  tests:
+    name: Tests (Python ${{ matrix.python }})
     # 22.04 still has Python 3.8 builds, the oldest version the scripts support.
     runs-on: ubuntu-22.04
     strategy:
@@ -23,16 +22,24 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   plugin:
-    name: Plugin manifests
+    name: Plugin validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+      - name: Install Claude Code CLI
+        id: cli
+        run: |
+          if npm install -g @anthropic-ai/claude-code; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Claude Code CLI could not be installed; skipping plugin validation."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Validate marketplace and plugin
+        if: steps.cli.outputs.available == 'true'
         run: |
           claude plugin validate .
           claude plugin validate .claude-plugin/plugin.json

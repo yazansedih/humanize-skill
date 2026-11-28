@@ -10,6 +10,10 @@ The scanner looks for:
     "بالإضافة إلى ذلك", "علاوة على ذلك", ...)
   * too many em dashes
   * lists of three used over and over
+  * phrases of three or more words repeated across the document
+  * leftover placeholders: [Add an example here], TODO, {{name}}, ...
+  * with --register academic: contractions (English) and dialect words (Arabic)
+  * Arabic: «حيث» chains and sentences opened with «إن» over and over
 
 Every match is printed with its line number and a suggested fix. English and
 Arabic are both supported; Arabic matching ignores diacritics and treats the
@@ -21,6 +25,7 @@ too. Keep a flagged word when it is the precise one.
 Usage:
     python3 ai_pattern_scanner.py draft.txt
     python3 ai_pattern_scanner.py draft.txt --json
+    python3 ai_pattern_scanner.py report.txt --register academic
     cat draft.txt | python3 ai_pattern_scanner.py
 
 Standard library only. Python 3.8+.
@@ -199,6 +204,34 @@ EN_PHRASES = [
     (r"a (?:wide|broad|diverse) (?:range|array|variety) of", "many, several; or list them"),
 ]
 
+# Phrases that edits tend to introduce while removing other clichés. Swapping
+# "plays a crucial role" for "What sets X apart" is not an improvement.
+EN_REPLACEMENT_CLICHES = [
+    (r"what sets [^.!?\n]{1,50}? apart", "stock phrase; state the difference directly"),
+    (r"the (?:catch|kicker|twist) is", "stock pivot; state the limitation directly"),
+    (r"tackl(?:e|es|ed|ing) (?:this|that|these|those|it|the (?:problem|issue|challenge|question|task))",
+     "addresses, solves, handles; or name the method"),
+    (r"an? (?:good|great|natural|perfect|strong|ideal) fit", "say why it suits the task"),
+    (r"this is where [^.!?\n]{1,40}? comes? in|here'?s where [^.!?\n]{1,40}? comes? in|enter [A-Z]\w+",
+     "stock pivot; introduce the idea directly"),
+    (r"here'?s the thing|the (?:key|real|big) (?:insight|takeaway|idea) (?:is|here)",
+     "state the idea without announcing it"),
+    (r"in a nutshell|simply put|put simply|the bottom line(?: is)?|the upshot(?: is)?",
+     "cut it; the next sentence can stand alone"),
+    (r"boils? down to", "comes down to, is mainly; or state it"),
+    (r"at the heart of", "central to; or cut"),
+    (r"sheds? (?:new |some )?light on", "explains, shows, clarifies"),
+    (r"paves? the way (?:for|to)", "makes X possible, leads to"),
+    (r"strikes? an? (?:balance|chord)", "balances; or say what is traded off"),
+    (r"(?:take|taking|takes) a closer look", "look at, examine; or just start"),
+    (r"an? (?:significant|major|important|crucial) step (?:forward|towards?)", "say what it achieved"),
+]
+
+EN_INTENSIFIERS = [
+    (r"incredibly|extremely|exceptionally|remarkably|tremendously|truly",
+     "cut the intensifier, or give the measure"),
+]
+
 EN_HEDGES = [
     (r"(?:may|might|could) (?:potentially|possibly)", "one hedge is enough: 'may'"),
     (r"it (?:could|can|may|might) be argued that", "make the argument, and cite who argues it"),
@@ -216,7 +249,8 @@ EN_TRANSITIONS = [
     "subsequently", "accordingly", "essentially", "firstly", "secondly", "thirdly", "lastly",
 ]
 # Openers that almost always read as padding. Flagged even when used once.
-EN_HEAVY_TRANSITIONS = {"moreover", "furthermore", "additionally", "in addition", "firstly", "lastly"}
+EN_HEAVY_TRANSITIONS = {"moreover", "furthermore", "additionally", "in addition", "firstly", "lastly",
+                        "notably", "importantly"}
 
 AR_PHRASES = [
     (r"بالإضافة إلى ذلك|إضافة إلى ذلك|علاوة على ذلك|فضلا عن ذلك",
@@ -260,12 +294,74 @@ AR_TRANSITIONS = [
 
 AR_HEAVY_TRANSITIONS = {"بالإضافة إلى ذلك", "إضافة إلى ذلك", "علاوة على ذلك", "فضلا عن ذلك"}
 
+# Connectors counted anywhere in the document (not only at sentence start).
+# Reported when they appear more often than the limit next to them.
+CONNECTOR_WATCH = [
+    ("moreover", 2), ("furthermore", 2), ("additionally", 2), ("in addition", 2),
+    ("notably", 2), ("importantly", 2),
+    ("بالإضافة إلى ذلك", 2), ("علاوة على ذلك", 2), ("من الجدير بالذكر", 2), ("في الختام", 2),
+    ("وبالتالي", 2), ("حيث", 3),
+]
+
+# --- Placeholders: editing notes that must never stay inside finished text.
+BRACKET_RE = re.compile(r"\[([^\[\]\n]{1,200})\](?![(\[])")
+PLACEHOLDER_WORD_RE = re.compile(
+    r"(?<!\w)(?:add|insert|include|explain|expand|elaborate|cite|citation|source|sources|"
+    r"needed|example|e\.g\.|todo|tbd|placeholder|fill|missing|verify|your|tk|"
+    r"أضف|اضف|اذكر|مصدر|مرجع|مثال|اكتب|هنا)(?!\w)", re.IGNORECASE)
+NUMERIC_CITATION_RE = re.compile(r"^\s*\d+(?:\s*[-–,]\s*\d+)*\s*$")
+YEAR_RE = re.compile(r"(?<!\d)(?:1[5-9]|20)\d{2}[a-z]?(?!\d)")
+PLACEHOLDER_PATTERNS = [
+    re.compile(r"(?<!\w)(?:TODO|TBD|FIXME|XXX)(?!\w)"),
+    re.compile(r"lorem ipsum", re.IGNORECASE),
+    re.compile(r"\{\{[^{}\n]+\}\}|<(?:insert|add|your)[^<>\n]*>", re.IGNORECASE),
+    re.compile(r"(?<!\w)(?:add|insert|include) (?:one|a|an|another|two|three|some) (?:more )?"
+               r"(?:sentence|sentences|example|examples|citation|citations|reference|references|"
+               r"source|sources|line|lines|detail|details)(?!\w)", re.IGNORECASE),
+    re.compile(r"أضف (?:جملة|جمله|مثالا|مثالًا|مثال|مصدرا|مصدرًا|مرجعا|مرجعًا)"),
+]
+
+# --- Register checks (only with --register academic).
+EN_CONTRACTION_RE = re.compile(
+    r"(?<![\w'])(?:[a-z]+n't|(?:i|you|we|they|he|she|it|that|there|what|who|where|here|how|let)"
+    r"(?:'re|'ve|'ll|'d|'m|'s))(?![\w'])", re.IGNORECASE)
+CONTRACTION_SPECIAL = {"can't": "cannot", "won't": "will not", "shan't": "shall not",
+                       "ain't": "is not", "let's": "let us"}
+CONTRACTION_SUFFIXES = [("n't", " not"), ("'re", " are"), ("'ve", " have"), ("'ll", " will"),
+                        ("'m", " am"), ("'d", " would / had"), ("'s", " is / has")]
+AR_DIALECT = {
+    "شو": "ماذا", "هيك": "هكذا", "كتير": "كثيرًا", "مش": "ليس", "مو": "ليس", "بدي": "أريد",
+    "بدنا": "نريد", "عشان": "لأن / لكي", "علشان": "لأن / لكي", "اللي": "الذي / التي",
+    "كمان": "أيضًا", "ليش": "لماذا", "هلق": "الآن", "هلأ": "الآن", "دلوقتي": "الآن", "زي": "مثل",
+    "منيح": "جيد", "وين": "أين", "ازاي": "كيف", "ايش": "ماذا", "بس": "لكن / فقط", "هاد": "هذا",
+    "هاي": "هذه", "لسا": "ما زال", "لسه": "ما زال",
+}
+
+# --- Arabic overuse.
+AR_HAITH_RE = re.compile(r"(?<!\w)[وف]?حيث(?!\w)")
+AR_INNA_START_RE = re.compile(r"(?:^|[.!?؟]\s+)[وف]?ان(?:ه|ها|هم)?\s")
+
+# --- Repeated phrases across the document.
+EN_FUNCTION_WORDS = set("""
+a an the of to in on at by for with from as is are was were be been being it its this that these
+those and or but if so than then not no do does did have has had can could will would should may
+might must which who whom whose what when where why how into over about such also there their they
+them we our i you your he she his her very more most
+""".split())
+AR_FUNCTION_WORDS = {fold(w) for w in """
+في من على إلى عن مع أن إن كان كانت هذا هذه ذلك تلك التي الذي الذين ما لا لم لن قد كل بين عند
+بعد قبل حتى أو ثم كما هو هي هم أي غير
+""".split()}
+CHUNK_SPLIT_RE = re.compile(r"[.!?؟;؛:,،()\[\]\"“”«»—–]+")
+REPEAT_MIN_WORDS, REPEAT_MAX_WORDS, REPEAT_LIMIT = 3, 6, 15
+
 EM_DASH_RE = re.compile(r"—|\s–\s|\s--\s")
 # "A, B, and C" where each item is one or two words.
 EN_TRIPLET_RE = re.compile(
     r"(?<![\w'-])[\w'-]+(?: [\w'-]+)?, [\w'-]+(?: [\w'-]+)?,? (?:and|or) [\w'-]+", re.IGNORECASE)
 AR_TRIPLET_RE = re.compile(r"\w+(?: \w+)?، \w+(?: \w+)?،? و\w+")
 FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
+HEADING_RE = re.compile(r"^\s*#{1,6}\s")
 TABLE_RE = re.compile(r"^\s*\|")
 
 # Above this many em dashes per 100 words, every line with one is flagged.
@@ -293,12 +389,90 @@ def compile_patterns(entries, category, arabic=False):
     return compiled
 
 
+def expand_contraction(word):
+    low = word.lower()
+    if low in CONTRACTION_SPECIAL:
+        return CONTRACTION_SPECIAL[low]
+    for suffix, replacement in CONTRACTION_SUFFIXES:
+        if low.endswith(suffix):
+            return low[: -len(suffix)] + replacement
+    return low
+
+
+def is_placeholder_bracket(content):
+    """True if [content] looks like an editing note rather than a citation or quote mark."""
+    stripped = content.strip()
+    if not stripped or stripped in ("x", "X") or set(stripped) <= set(".…"):
+        return False  # empty checkbox, ticked checkbox, or quotation ellipsis [...]
+    if NUMERIC_CITATION_RE.match(stripped) or stripped.lower() == "sic":
+        return False
+    if PLACEHOLDER_WORD_RE.search(stripped):
+        return True
+    if YEAR_RE.search(stripped):
+        return False  # author-year citation such as [Smith, 2020]
+    return stripped.endswith(("...", "…")) or bool(re.fullmatch(r"[A-Z][A-Z _/-]{2,}", stripped))
+
+
+def find_repeated_phrases(prose_lines):
+    """Find phrases of 3-6 words used two or more times.
+
+    Only "stock phrase" shapes count: after trimming function words from both
+    ends, at least two words must remain with a function word between them
+    ("plays a key role", "sets the model apart"). Pure noun phrases such as
+    "the attention mechanism" are skipped, since repeating a technical term is
+    normal. Longer phrases are reported in place of the shorter ones inside them.
+    """
+    stop = EN_FUNCTION_WORDS | AR_FUNCTION_WORDS
+    chunks = []
+    for line_no, folded in prose_lines:
+        for part in CHUNK_SPLIT_RE.split(folded):
+            tokens = WORD_RE.findall(part)
+            if len(tokens) >= REPEAT_MIN_WORDS:
+                chunks.append((tokens, line_no))
+
+    def is_candidate(gram):
+        if any(t[0].isdigit() for t in gram):
+            return False
+        core = list(gram)
+        while core and core[0] in stop:
+            core.pop(0)
+        while core and core[-1] in stop:
+            core.pop()
+        # "English and Arabic" is a pair, not a stock phrase: and/or alone don't count.
+        return len(core) >= 2 and any(t in stop and t not in ("and", "or", "او") for t in core)
+
+    by_length = {n: {} for n in range(REPEAT_MIN_WORDS, REPEAT_MAX_WORDS + 1)}
+    for ci, (tokens, _) in enumerate(chunks):
+        for n in by_length:
+            for i in range(len(tokens) - n + 1):
+                by_length[n].setdefault(tuple(tokens[i:i + n]), []).append((ci, i))
+
+    covered, found = set(), []
+    for n in range(REPEAT_MAX_WORDS, REPEAT_MIN_WORDS - 1, -1):
+        for gram, places in by_length[n].items():
+            if len(places) < 2 or not is_candidate(gram):
+                continue
+            # Skip windows that overlap a phrase already reported (a longer phrase,
+            # or the same phrase shifted by a word), so each repeat is listed once.
+            fresh = [p for p in places if not any((p[0], p[1] + k) in covered for k in range(n))]
+            if len(fresh) < 2:
+                continue
+            for ci, i in places:
+                covered.update((ci, i + k) for k in range(n))
+            found.append({"phrase": " ".join(gram), "count": len(places),
+                          "lines": sorted({chunks[ci][1] for ci, _ in places})})
+    found.sort(key=lambda f: (-f["count"], -len(f["phrase"])))
+    return found[:REPEAT_LIMIT]
+
+
 def build_patterns(language):
     """Pattern list for a language: 'en', 'ar', or 'both'."""
     patterns = []
     if language in ("en", "both"):
         patterns += compile_patterns(EN_WORDS, "word")
         patterns += compile_patterns(EN_PHRASES, "phrase")
+        patterns += compile_patterns(EN_REPLACEMENT_CLICHES, "phrase")
+        patterns += compile_patterns(EN_INTENSIFIERS, "word")
         patterns += compile_patterns(EN_HEDGES, "hedging")
     if language in ("ar", "both"):
         patterns += compile_patterns(AR_PHRASES, "phrase", arabic=True)
@@ -324,12 +498,14 @@ def span_to_original(line, index, start, end):
     return orig_start, orig_end
 
 
-def scan(text, language, patterns_for="both"):
+def scan(text, language, patterns_for="both", register=None, repeats=True):
     """Scan text and return a result dict (see --json output for the shape).
 
     `language` is only reported. `patterns_for` picks the pattern sets: 'both'
     (default; English and Arabic lists never match each other, so running both
     catches English terms inside Arabic text and vice versa), 'en' or 'ar'.
+    `register='academic'` adds contraction and dialect checks. `repeats=False`
+    skips the repeated-phrase search.
     """
     lines = text.splitlines()
     patterns = build_patterns(patterns_for)
@@ -351,6 +527,11 @@ def scan(text, language, patterns_for="both"):
     triplets = []
     taken_by_line = {}
     paragraph, in_code = 0, False
+    prose_lines = []
+    haith_total, inna_starts = 0, 0
+    pattern_hits = Counter()
+    dialect_re = re.compile(r"(?<!\w)[وف]?(" + "|".join(map(re.escape, (fold(w) for w in AR_DIALECT))) + r")(?!\w)")
+    dialect_fix = {fold(w): fix for w, fix in AR_DIALECT.items()}
 
     for line_no, line in enumerate(lines, 1):
         if FENCE_RE.match(line):
@@ -362,18 +543,57 @@ def scan(text, language, patterns_for="both"):
             paragraph += 1
             continue
         folded, index = fold_with_map(line)
+        if not HEADING_RE.match(line):  # headings repeat their table-of-contents entries
+            prose_lines.append((line_no, folded))
         taken = taken_by_line.setdefault(line_no, [])  # spans already reported, to avoid double reports
 
-        for regex, category, suggestion in patterns:
+        def report(start, end, category, suggestion, pattern_id=None):
+            if any(start < t_end and end > t_start for t_start, t_end in taken):
+                return
+            taken.append((start, end))
+            match = {"line": line_no, "column": start + 1, "category": category,
+                     "match": line[start:end].strip(), "suggestion": suggestion}
+            if pattern_id is not None:
+                match["_pattern"] = pattern_id
+                pattern_hits[pattern_id] += 1
+            matches.append(match)
+
+        # Placeholders first, on the original line: they matter most.
+        for m in BRACKET_RE.finditer(line):
+            if is_placeholder_bracket(m.group(1)):
+                report(m.start(), m.end(), "placeholder",
+                       "editing note left in the text; remove it and put the suggestion in Notes")
+        for regex in PLACEHOLDER_PATTERNS:
+            for m in regex.finditer(line):
+                report(m.start(), m.end(), "placeholder",
+                       "editing note left in the text; remove it and put the suggestion in Notes")
+
+        for pattern_id, (regex, category, suggestion) in enumerate(patterns):
             for m in regex.finditer(folded):
                 start, end = span_to_original(line, index, m.start(), m.end())
-                if any(start < t_end and end > t_start for t_start, t_end in taken):
-                    continue
-                taken.append((start, end))
-                matches.append({
-                    "line": line_no, "column": start + 1, "category": category,
-                    "match": line[start:end].strip(), "suggestion": suggestion,
-                })
+                report(start, end, category, suggestion, pattern_id)
+
+        if register == "academic":
+            for m in EN_CONTRACTION_RE.finditer(folded):
+                start, end = span_to_original(line, index, m.start(), m.end())
+                report(start, end, "contraction",
+                       f"academic register: write \"{expand_contraction(m.group())}\"")
+            for m in dialect_re.finditer(folded):
+                start, end = span_to_original(line, index, m.start(1), m.end(1))
+                report(start, end, "register",
+                       f"عامية في نص أكاديمي؛ بالفصحى: «{dialect_fix[m.group(1)]}»")
+
+        # Arabic: several «حيث» in one sentence usually means a chained run-on.
+        for sentence in re.split(r"[.!?؟]", folded):
+            n = len(AR_HAITH_RE.findall(sentence))
+            haith_total += n
+            if n >= 2:
+                pos = folded.find(sentence.strip()[:20]) if sentence.strip() else 0
+                start = index[max(pos, 0)] if index else 0
+                matches.append({"line": line_no, "column": start + 1, "category": "arabic-style",
+                                "match": f"«حيث» × {n}",
+                                "suggestion": "«حيث» تتكرر في جملة واحدة؛ قسّم الجملة بنقطة، أو استخدم «إذ» أو «لأن»"})
+        inna_starts += len(AR_INNA_START_RE.findall(folded))
 
         for m in trans_re.finditer(folded):
             start, end = span_to_original(line, index, m.start(1), m.end(1))
@@ -390,6 +610,36 @@ def scan(text, language, patterns_for="both"):
 
     words = count_words(text)
     sentence_count = max(1, len(re.findall(r"[.!?؟]+(?=[\s\"'”’)\]»]|$)", text)))
+
+    # The same stock phrase twice reads as a template, even if each use is fine.
+    repeated_patterns = []
+    for m in matches:
+        pattern_id = m.pop("_pattern", None)
+        if pattern_id is not None and pattern_hits[pattern_id] >= 2:
+            m["suggestion"] += f" (used {pattern_hits[pattern_id]} times in the document)"
+            repeated_patterns.append(pattern_id)
+    if repeated_patterns:
+        notes.append(f"{len(set(repeated_patterns))} stock phrase(s) appear more than once. "
+                     "Vary or cut the repeats.")
+
+    if repeats:
+        for item in find_repeated_phrases(prose_lines):
+            matches.append({"line": item["lines"][0], "column": None, "category": "repeated-phrase",
+                            "match": item["phrase"],
+                            "suggestion": f"used {item['count']} times (lines {', '.join(map(str, item['lines']))}); "
+                                          "vary it unless it is a fixed term"})
+
+    full_folded = "\n".join(f for _, f in prose_lines)
+    for connector, limit in CONNECTOR_WATCH:
+        n = len(re.findall(r"(?<!\w)[وف]?" + re.escape(fold(connector)) + r"(?!\w)", full_folded))
+        if n > limit or (n == limit and limit == 2):
+            notes.append(f'"{connector}" appears {n} times in the document. Keep it only where it really connects ideas.')
+
+    if haith_total >= 3 and haith_total / max(words, 1) * 100 > 1:
+        notes.append(f"«حيث» appears {haith_total} times ({haith_total / max(words, 1) * 100:.1f} per 100 words). "
+                     "Split chained sentences; use «إذ» or «لأن» for some.")
+    if inna_starts >= 3 and inna_starts / sentence_count > 0.2:
+        notes.append(f"{inna_starts} sentences open with «إن / فإن». Start some with the subject or the verb instead.")
 
     # Transitions: always flag the heavy ones; flag repeats and overall overuse.
     counts = Counter(hit[3] for hit in transition_hits)
@@ -443,6 +693,7 @@ def scan(text, language, patterns_for="both"):
     summary = dict(Counter(m["category"] for m in matches).most_common())
     return {
         "language": language,
+        "register": register or "not set",
         "word_count": words,
         "match_count": len(matches),
         "matches_per_100_words": round(len(matches) / max(words, 1) * 100, 2),
@@ -454,12 +705,14 @@ def scan(text, language, patterns_for="both"):
 
 def print_report(result, source):
     print(f"AI pattern scan: {source}")
-    print(f"Language: {result['language']}   Words: {result['word_count']}   "
+    print(f"Language: {result['language']}   Register: {result['register']}   Words: {result['word_count']}   "
           f"Matches: {result['match_count']} ({result['matches_per_100_words']} per 100 words)")
     print()
     if not result["matches"]:
         print("No common AI-style patterns found. Still read the text aloud; the scanner")
         print("only knows a fixed list.")
+        for note in result["notes"]:
+            print(f"  - {note}")
         return
     for m in result["matches"]:
         where = f"line {m['line']}" + (f", col {m['column']}" if m["column"] else "")
@@ -484,6 +737,7 @@ def main(argv=None):
         epilog="examples:\n"
                "  python3 ai_pattern_scanner.py essay.txt\n"
                "  python3 ai_pattern_scanner.py essay.txt --json\n"
+               "  python3 ai_pattern_scanner.py report.txt --register academic\n"
                "  pbpaste | python3 ai_pattern_scanner.py --lang en",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -491,6 +745,10 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     parser.add_argument("--lang", choices=["auto", "en", "ar"], default="auto",
                         help="only use this language's patterns (default: detect and check both)")
+    parser.add_argument("--register", choices=["academic", "professional", "casual"],
+                        help="register of the text; 'academic' also flags contractions and Arabic dialect words")
+    parser.add_argument("--no-repeats", action="store_true",
+                        help="skip the search for phrases repeated across the document")
     args = parser.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):
@@ -501,7 +759,8 @@ def main(argv=None):
 
     text = read_input(args.file)
     language = detect_language(text) if args.lang == "auto" else args.lang
-    result = scan(text, language, patterns_for="both" if args.lang == "auto" else args.lang)
+    result = scan(text, language, patterns_for="both" if args.lang == "auto" else args.lang,
+                  register=args.register, repeats=not args.no_repeats)
 
     if args.json:
         result["source"] = args.file or "stdin"

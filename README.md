@@ -1,6 +1,6 @@
 # humanize-skill
 
-[![CI](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml)
+[![Check](https://github.com/yazansedih/humanize-skill/actions/workflows/check.yml/badge.svg)](https://github.com/yazansedih/humanize-skill/actions/workflows/check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 
@@ -17,7 +17,8 @@ detector flagged it anyway.
 
 That's a known problem: detectors are unreliable, and they regularly flag
 real human writing. So this skill doesn't try to fool them. It focuses on
-what you can actually control: clear writing that sounds like you.
+what you can actually control: how clear and natural your writing is, and
+whether it still sounds like the person who wrote it.
 
 ## Features
 
@@ -28,15 +29,20 @@ what you can actually control: clear writing that sounds like you.
   "crucial", "leverage"), formula sentences ("It's not just X, it's Y"),
   stacked transitions, heavy hedging and em dash overuse, with line numbers
   and suggested fixes.
+- **Three modes.** Feedback only (nothing rewritten), light edit (the
+  default: minimal changes) or full rewrite when you ask for one.
 - **Checks rhythm.** An analyzer measures sentence length variety and points
-  to runs of sentences that all sound the same.
+  to runs of sentences, and paragraphs, that all sound the same.
 - **Protects your content.** Meaning, facts, numbers, citations, technical
-  terms and formatting stay as they are. Claude never invents sources.
+  terms and formatting stay as they are. Claude never adds claims or
+  invents sources, and a comparison script checks every edit against your
+  original before you see it.
 - **English and Arabic.** Including Modern Standard Arabic for academic
   writing, with guidance on translated-sounding phrasing and repetitive
   connectors like «بالإضافة إلى ذلك» and «علاوة على ذلك».
-- **Explains its edits.** You get the edited text, plus a short list of the
-  main changes when that's useful, so you can learn and decide what to keep.
+- **Explains its edits.** You get clean edited text, then Notes: main
+  changes, anything removed and why, suggestions you could add yourself, and
+  citations worth double-checking.
 - **No dependencies.** The scripts use Python's standard library only.
 
 ## What's inside
@@ -51,20 +57,24 @@ humanize-skill/
 │       ├── SKILL.md                   Instructions Claude follows: workflow, rules, when to use each file
 │       ├── .gitignore                 Keeps Python caches and OS files out of git
 │       ├── references/
+│       │   ├── editing_rules.md           Modes, registers, protection rules, Notes format
 │       │   ├── ai_writing_patterns.md     Catalog of generic patterns, each with a fix
 │       │   ├── voice_profile_guide.md     How to read a voice profile and edit to match it
 │       │   ├── arabic_writing_guide.md    Arabic-specific guidance for natural, clear MSA
-│       │   └── before_after_examples.md   Six worked edits in English and Arabic
+│       │   └── before_after_examples.md   Eight worked examples in English and Arabic, all three modes
 │       └── scripts/
 │           ├── ai_pattern_scanner.py          Flags AI-style words, phrases and habits by line
-│           ├── sentence_variety_analyzer.py   Measures sentence length variety and rhythm
-│           └── voice_profile_extractor.py     Builds a profile of your writing style from a sample
+│           ├── sentence_variety_analyzer.py   Measures sentence and paragraph rhythm
+│           ├── voice_profile_extractor.py     Builds a profile of your writing style from a sample
+│           └── compare_versions.py            Checks an edit against the original: lost or added content
 ├── tests/
-│   ├── test_scripts.py                Tests for the three scripts (standard library unittest)
-│   └── samples/                       English and Arabic sample texts the tests run on
-├── .github/workflows/ci.yml           Runs the tests and validates the plugin on every push
+│   ├── test_scripts.py                Tests for all scripts (standard library unittest)
+│   ├── samples/                       Short English and Arabic texts
+│   └── fixtures/                      Original/edited pairs for the comparison tests
+├── .github/workflows/check.yml        Runs the tests and validates the plugin on every push
 ├── .gitignore                         Python caches, zips, OS and editor files
 ├── README.md                          This file
+├── CHANGELOG.md                       What changed in each version
 ├── LICENSE                            MIT license
 └── CONTRIBUTING.md                    How to add patterns, examples, scripts or languages
 ```
@@ -132,7 +142,43 @@ Custom skills need a paid plan with code execution enabled.
 ## Usage
 
 You don't need to name the skill. Ask for what you want and Claude uses it
-when it fits. Some prompts to try:
+when it fits.
+
+### Modes
+
+| Mode | What you get | Use it when |
+|------|--------------|-------------|
+| **feedback** | A list of issues: where, the exact phrase, why it's a problem, a suggested fix. Your text isn't touched. | You want the text to stay 100% yours, or your course limits AI editing. |
+| **light** (default) | Minimal edits: only what's unclear, wordy, repetitive, wrong or clearly generic. Most sentences stay as you wrote them. | You want a polish. |
+| **rewrite** | A fuller rewrite of structure and phrasing, with the same content. | You explicitly ask for it. |
+
+You can name the mode in plain words or with the slash command. Installed as
+a plugin, the command is `/humanize:humanize`; installed by copying the
+folder, it's `/humanize`.
+
+```
+/humanize feedback only: <paste your text>
+/humanize light edit: <paste your text>
+/humanize rewrite this: <paste your text>
+```
+
+### What you get back
+
+1. For longer documents, a summary line: mode, register (academic,
+   professional or casual), and roughly how many changes.
+2. The edited text, clean, with no brackets or notes inside it.
+3. **Notes:**
+   - **Main changes**, grouped by type
+   - **Removed**: anything taken out, and why
+   - **Suggestions**: ideas you could add yourself (Claude never adds new
+     claims for you)
+   - **Check**: citations or facts that look wrong or worth verifying
+
+Before answering, Claude runs a self-check: it compares its edit with your
+original for lost points, added sentences, changed numbers or citations,
+new contractions in academic text, and new clichés.
+
+### Prompts to try
 
 - "Polish this paragraph from my thesis. Keep it academic but less stiff."
 - "Here are two essays I wrote last year. Learn my style, then edit this new
@@ -153,14 +199,22 @@ stdin), and supports `--help` and `--json`.
 ```bash
 cd skills/humanize/scripts
 
-# Find generic words, formula sentences, hedging, transitions, em dashes
+# Find generic words, formula sentences, hedging, transitions, em dashes,
+# repeated phrases and leftover placeholders
 python3 ai_pattern_scanner.py my_essay.txt
+
+# Academic text: also flag contractions (and Arabic dialect words)
+python3 ai_pattern_scanner.py my_paper.txt --register academic
 
 # Measure sentence length variety; --sentences adds a per-sentence chart
 python3 sentence_variety_analyzer.py my_essay.txt --sentences
 
 # Profile your writing style from a sample (300+ words works best)
 python3 voice_profile_extractor.py my_old_essay.txt
+
+# Compare an edit with the original: removed/added sentences, dropped list
+# items, changed numbers or citations, new contractions and clichés
+python3 compare_versions.py original.txt edited.txt --register academic
 
 # Pipe text in, get JSON out
 cat draft.txt | python3 ai_pattern_scanner.py --json
@@ -188,6 +242,27 @@ From the repo root (no installs needed):
 python3 -m unittest discover -s tests -v
 ```
 
+## Tips for natural writing
+
+Short version of what the skill does, if you want to do it yourself:
+
+- **Say it plainly.** "Use", "help", "show" usually beat "utilize",
+  "facilitate", "demonstrate".
+- **Mix sentence lengths,** but don't force it. A short sentence after a long
+  one lands a point.
+- **Open paragraphs differently.** Three in a row starting with "The" or
+  "This" read like a template.
+- **Cut padding transitions.** Moreover, Furthermore, Additionally: if the
+  sentence works without it, drop it.
+- **Keep what's yours.** Your analogies, examples and opinions are the most
+  human part of the text. Leave them alone.
+- **Don't polish everything to the same shine.** A slightly informal phrase
+  that reads clearly is fine.
+- **In academic writing,** no contractions, keep hedges your evidence needs
+  ("may", "suggests"), and keep citation format consistent.
+- **Read it aloud.** You'll hear the repeated phrase or the sentence that
+  goes on too long.
+
 ## Known limitations
 
 The scripts count words and match patterns. They don't parse grammar, so
@@ -209,6 +284,9 @@ and to read the text itself.
   marked as low reliability.
 - **Languages.** Only English and Arabic have pattern lists and guides.
   Other languages get the sentence statistics only.
+- **The comparison is word-based.** `compare_versions.py` can miss a meaning
+  change that reuses the same words, and can flag a harmless rewording as
+  removed or added. Claude rereads the changes as well.
 
 Fixing the first two properly would need a grammar library, which would
 break the "standard library only" rule. Ideas for better heuristics are
@@ -216,10 +294,11 @@ welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Disclaimer
 
-This is **not** a tool for bypassing AI detectors, and it makes **no
-guarantees** about what any detector will say about your text. Detectors are
-unreliable in both directions; they flag human writing and miss AI writing.
-The skill's goal is clearer, more natural writing that sounds like you.
+This is **not** a tool for bypassing AI detectors. It doesn't aim at
+detector scores, doesn't measure them, and makes **no guarantees** about
+what any detector will say about your text. Those tools are unreliable in
+both directions: they flag human writing and miss AI writing. The skill's
+goal is clearer, more natural writing that still sounds like you.
 
 If you're a student, check your institution's rules on AI assistance. The
 skill is built to help you improve your own writing, not to write

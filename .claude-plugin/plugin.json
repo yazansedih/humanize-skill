@@ -1,6 +1,6 @@
 {
   "name": "humanize",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Helps you write and edit text clearly and naturally in your own voice, in English and Arabic. Finds generic, AI-sounding patterns and fixes them without changing your facts, data, or citations.",
   "author": {
     "name": "Yazan Al-Sedih",
@@ -9,5 +9,12 @@
   "homepage": "https://github.com/yazansedih/humanize-skill",
   "repository": "https://github.com/yazansedih/humanize-skill",
   "license": "MIT",
-  "keywords": ["writing", "editing", "voice", "academic", "arabic", "skill"]
+  "keywords": [
+    "writing",
+    "editing",
+    "voice",
+    "academic",
+    "arabic",
+    "skill"
+  ]
 }

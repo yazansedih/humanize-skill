@@ -16,6 +16,9 @@ language.
 7. [Punctuation](#7-punctuation)
 8. [Register: MSA and dialect](#8-register-msa-and-dialect)
 9. [Things not to change](#9-things-not-to-change)
+10. [Content protection and the Notes section](#10-content-protection-and-the-notes-section)
+11. [Repetition across the whole document](#11-repetition-across-the-whole-document)
+12. [Overusing «حيث» and «إن»](#12-overusing-حيث-and-إن)
 
 ---
 
@@ -173,3 +176,71 @@ How to split:
   or English (Smith, 2021).
 - Hamza and taa marbuta spelling: fix only clear typos, and only if the
   user asked for proofreading.
+
+## 10. Content protection and the Notes section
+
+The rules in `editing_rules.md` apply to Arabic exactly as to English:
+
+- **Don't add or drop content.** Every point, list item and claim stays,
+  unless you list it under **المحذوف** (Removed) in the Notes with a reason.
+- **No placeholders in the text.** No «[أضف مثالًا هنا]» or «[مصدر]» inside
+  the edited text. Suggestions go in the Notes.
+- **No new claims,** even ones that sound like a natural conclusion. A
+  closing sentence such as «وهذا يؤكد أهمية التغذية الراجعة في جميع المراحل
+  الدراسية» generalizes beyond the study; it is a new claim.
+- **Academic MSA stays formal.** Never introduce dialect words (هيك، كتير،
+  مش، عشان) into an academic or professional text. The scanner flags them
+  with `--register academic`.
+- **Same meaning.** Arabic synonyms often differ in strength: «تحسّن ملحوظ»
+  is not «تحسّن كبير»، and «يؤثر في» is not «يحدد». When in doubt, keep the
+  writer's word.
+
+Write the Notes in Arabic when the user writes in Arabic. Useful headings:
+**أبرز التعديلات**، **المحذوف**، **اقتراحات**، **للتحقق**.
+
+## 11. Repetition across the whole document
+
+Generic Arabic text often repeats the same connectors from section to
+section. Check the whole document, not one paragraph at a time. Watch:
+
+- بالإضافة إلى ذلك / إضافة إلى ذلك
+- علاوة على ذلك / فضلًا عن ذلك
+- من الجدير بالذكر / تجدر الإشارة إلى
+- في الختام / وفي النهاية
+- وبالتالي / ومن ثم
+- حيث
+
+Each is fine once. The scanner notes any that appear more than twice (three
+times for «حيث»), and lists repeated multi-word phrases. Vary them or remove
+most: often the sentences connect without any connector.
+
+## 12. Overusing «حيث» and «إن»
+
+**«حيث»** is the most common way long Arabic sentences grow. Writers use it
+for "where", "since", "because" and "and then", sometimes three times in one
+sentence:
+
+> قبل: طبّقنا الاستبانة على عينة من المعلمين حيث بلغ عددهم 60 معلمًا حيث تم توزيعهم على ثلاث مدارس حيث تمثل كل مدرسة منطقة مختلفة.
+>
+> بعد: طبّقنا الاستبانة على عينة من 60 معلمًا موزّعين على ثلاث مدارس، تمثل كل منها منطقة مختلفة.
+
+Fixes, in order of preference: end the sentence and start a new one; turn
+the «حيث» clause into a description (صفة or حال); use «إذ» for a reason or
+«لأن» for a cause; keep «حيث» for real place or situation meanings. The
+scanner flags two or more «حيث» in one sentence.
+
+**«إن» / «فإن» at the start of sentence after sentence** sounds like a
+speech:
+
+> قبل: إن التعليم الإلكتروني وسيلة مهمة. وإن المعلمين يحتاجون إلى تدريب. فإن غياب التدريب يقلل الفائدة.
+>
+> بعد: التعليم الإلكتروني وسيلة مهمة، والمعلمون يحتاجون إلى تدريب، فغياب التدريب يقلل الفائدة.
+
+Keep «إن» where it adds emphasis or is grammatically needed (after «قال»,
+or to open a key claim), and start other sentences with the subject or the
+verb. The scanner notes when «إن» opens more than a fifth of the sentences.
+
+**Long chained sentences** usually combine both problems with a string of «و»
+clauses. If a sentence runs past about 45 words, split it (see section 5).
+`sentence_variety_analyzer.py` flags long sentences.
+

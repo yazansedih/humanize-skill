@@ -1,0 +1,13 @@
+# Regularization in Convolutional Networks
+
+## 1. Introduction
+
+Convolutional neural networks (CNNs) are widely used for image classification (LeCun et al., 1998). Large networks tend to overfit when the training set is small, and overfitting lowers accuracy on unseen images. Regularization methods aim to reduce this gap.
+
+## 2. Dropout
+
+Dropout randomly disables a fraction of neurons during training (Srivastava et al., 2014). It makes the network more robust and reduces co-adaptation. This works well for small datasets. In our experiments, a dropout rate of 0.5 lowered the test error from 12.4% to 9.8% (see Table 2). The catch is that the method can't be applied the same way to every layer [Add one sentence on why, e.g. which layers.].
+
+## 3. Data augmentation
+
+Data augmentation creates new training images by flipping, cropping and rotating existing ones. This helps performance on small datasets.
