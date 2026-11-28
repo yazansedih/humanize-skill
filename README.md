@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/yazansedih/humanize-skill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 
 A Claude Skill that helps you write clearly and naturally in your own voice.
 
@@ -186,6 +187,32 @@ From the repo root (no installs needed):
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Known limitations
+
+The scripts count words and match patterns. They don't parse grammar, so
+some numbers are estimates. Claude is told to treat the output as a guide
+and to read the text itself.
+
+- **Arabic first person is undercounted.** Arabic often builds "I" into the
+  verb (كتبتُ, "I wrote"). Without diacritics, كتبت could also mean "you
+  wrote" or "she wrote", so the voice profile only counts separate words
+  like أنا and لي, and "we" verbs like جمعنا. A writer who uses "I" a lot
+  may still show a low score.
+- **English passive voice is a rough count.** The voice profile counts
+  "is/was/were + a word ending in -ed or -en". That catches "was tired",
+  which isn't passive, and misses "was built", which is.
+- **Word lists are fixed.** The scanner only knows the patterns in its
+  lists. Text with no flags can still sound generic, and a flagged word can
+  be exactly the right one.
+- **Short samples are noisy.** Voice profiles from under about 300 words are
+  marked as low reliability.
+- **Languages.** Only English and Arabic have pattern lists and guides.
+  Other languages get the sentence statistics only.
+
+Fixing the first two properly would need a grammar library, which would
+break the "standard library only" rule. Ideas for better heuristics are
+welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Disclaimer
 
