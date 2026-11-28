@@ -194,4 +194,4 @@ improvements, or support for another language. See
 
 ## Author
 
-Yazan Sedeh ([@yazansedih](https://github.com/yazansedih))
+Yazan Al-Sedih ([@yazansedih](https://github.com/yazansedih))
